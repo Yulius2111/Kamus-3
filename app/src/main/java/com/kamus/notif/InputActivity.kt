@@ -23,6 +23,9 @@ class InputActivity : Activity() {
         val app = applicationContext
         val d = resources.displayMetrics.density
 
+        // Selagi keyboard muncul, ML Kit dimuat ke memori supaya terjemahan langsung jalan
+        if (Prefs.load(app).preload) Thread { MlKit.warmUp() }.start()
+
         val root = FrameLayout(this)
         root.setOnClickListener { finish() }
 

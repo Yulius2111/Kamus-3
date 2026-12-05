@@ -6,6 +6,8 @@ import android.graphics.Color
 object Prefs {
     data class Style(
         val source: Int,         // 0 ML Kit, 1 Google (online)
+        val keepAlive: Boolean,  // layanan latar permanen + auto start
+        val preload: Boolean,    // muat ML Kit ke memori lebih dulu
         val mlWifiOnly: Boolean, // unduh model hanya lewat Wi-Fi
         val underline: Boolean,  // garis bawah hanya untuk hasil online
         val showTitle: Boolean,
@@ -30,9 +32,11 @@ object Prefs {
     fun load(c: Context): Style {
         val p = sp(c)
         return Style(
-            source = p.getInt("source", 0),
+            source = p.getInt("mode2", 1),
+            keepAlive = p.getBoolean("keep", true),
+            preload = p.getBoolean("pre", true),
             mlWifiOnly = p.getBoolean("mlwifi", false),
-            underline = p.getBoolean("ul", false),
+            underline = p.getBoolean("ul2", true),
             showTitle = p.getBoolean("title", false),
             showSource = p.getBoolean("src", false),
             durationMs = p.getInt("dur", 5000),
@@ -52,9 +56,11 @@ object Prefs {
 
     fun save(c: Context, s: Style) {
         sp(c).edit()
-            .putInt("source", s.source)
+            .putInt("mode2", s.source)
+            .putBoolean("keep", s.keepAlive)
+            .putBoolean("pre", s.preload)
             .putBoolean("mlwifi", s.mlWifiOnly)
-            .putBoolean("ul", s.underline)
+            .putBoolean("ul2", s.underline)
             .putBoolean("title", s.showTitle)
             .putBoolean("src", s.showSource)
             .putInt("dur", s.durationMs)

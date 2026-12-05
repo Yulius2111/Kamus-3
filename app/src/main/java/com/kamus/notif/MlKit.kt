@@ -48,6 +48,24 @@ object MlKit {
         }
     }
 
+    // ---------- pemanasan ----------
+
+    private val warmed = HashSet<String>()
+
+    /** Muat model ke memori dengan terjemahan kosong-kosongan. Memblokir: panggil dari thread latar. */
+    fun warmUp() {
+        for ((a, b) in listOf(EN to ID, ID to EN)) {
+            val key = "$a>$b"
+            synchronized(warmed) { if (key in warmed) continue }
+            try {
+                Tasks.await(translator(a, b).translate("hi"), 40, TimeUnit.SECONDS)
+                synchronized(warmed) { warmed.add(key) }
+            } catch (ignored: Exception) {
+                // model belum diunduh: dicoba lagi di pemanasan berikutnya
+            }
+        }
+    }
+
     // ---------- pengelolaan model (callback di main thread) ----------
 
     private fun model(lang: String) = TranslateRemoteModel.Builder(lang).build()
@@ -76,7 +94,7 @@ object MlKit {
 
     private fun modelFiles(ctx: Context): List<File> {
         val out = ArrayList<File>()
-        for (root in listOf(ctx.noBackupFilesDir, ctx.filesDir)) {
+        for (root in listOf(ctx.noBackupFilesDir, ctx.filesDir, ctx.cacheDir)) {
             root.walkTopDown().filter { it.isFile }.forEach { f ->
                 val p = f.path.lowercase()
                 if ("translate" in p || "mlkit" in p) out.add(f)
@@ -95,4 +113,22 @@ object MlKit {
 
     /** Total semua berkas model ML Kit (byte). */
     fun totalSize(ctx: Context): Long = modelFiles(ctx).sumOf { it.length() }
+
+    // ---------- cache ----------
+
+    private fun isModel(f: File): Boolean {
+        val p = f.path.lowercase()
+        return "translate" in p || "mlkit" in p
+    }
+
+    private fun cacheRoots(ctx: Context) = listOfNotNull(ctx.cacheDir, ctx.externalCacheDir)
+
+    /** Ukuran cache (byte), tidak termasuk berkas model. */
+    fun cacheSize(ctx: Context): Long =
+        cacheRoots(ctx).sumOf { r -> r.walkTopDown().filter { it.isFile && !isModel(it) }.sumOf { it.length() } }
+
+    /** Hapus isi cache, berkas model tidak disentuh. */
+    fun clearCache(ctx: Context) {
+        for (r in cacheRoots(ctx)) r.walkTopDown().filter { it.isFile && !isModel(it) }.forEach { it.delete() }
+    }
 }

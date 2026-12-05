@@ -11,6 +11,8 @@ import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.content.pm.PackageManager
 import android.provider.Settings
 import android.text.Editable
 import android.text.InputFilter
@@ -52,6 +54,10 @@ class MainActivity : Activity() {
     private lateinit var wordsList: LinearLayout
     private lateinit var mlTotal: TextView
     private lateinit var permBtn: Button
+    private lateinit var assistBtn: Button
+    private lateinit var batteryBtn: Button
+    private lateinit var mlCache: TextView
+    private lateinit var mlCheck: TextView
     private var currentTab = 0
 
     private val modelRows = ArrayList<ModelRow>()
@@ -97,6 +103,11 @@ class MainActivity : Activity() {
         target = boxes[1]; buildWords()
         target = boxes[2]; buildSettings()
         showTab(0)
+
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED
+        ) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 5)
+        if (st.keepAlive) KeepAliveService.start(this)
     }
 
     private fun newBox() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -149,6 +160,22 @@ class MainActivity : Activity() {
             setPadding(0, dp(16), 0, 0)
         }
         target.addView(mlTotal)
+
+        mlCache = TextView(this).apply {
+            textSize = 16f
+            setPadding(0, dp(8), 0, 0)
+        }
+        target.addView(mlCache)
+        button("Bersihkan cache") {
+            MlKit.clearCache(this)
+            renderMl()
+        }
+        button("Cek") { checkNow() }
+        mlCheck = TextView(this).apply {
+            textSize = 15f
+            setPadding(0, dp(8), 0, 0)
+        }
+        target.addView(mlCheck)
     }
 
     private fun onModelButton(r: ModelRow) {
@@ -166,6 +193,8 @@ class MainActivity : Activity() {
             MlKit.download(r.lang, st.mlWifiOnly) { e ->
                 r.busy = false
                 if (e != null) Toast.makeText(this, "Gagal: $e", Toast.LENGTH_LONG).show()
+                MlKit.clearCache(this)
+                if (e == null) Thread { MlKit.warmUp() }.start()
                 refreshMl()
             }
         }
@@ -182,11 +211,27 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun checkNow() {
+        val app = applicationContext
+        mlCheck.text = "memeriksa…"
+        Thread {
+            val test = try {
+                "✓ " + MlKit.translate("hello", "en").take(30)
+            } catch (e: Exception) {
+                "✗"
+            }
+            runOnUiThread {
+                mlCheck.text = "Tes ML Kit: $test"
+            }
+        }.start()
+    }
+
     private fun renderMl() {
         val app = applicationContext
         Thread {
             val sizes = modelRows.map { MlKit.sizeOf(app, it.lang) }
             val total = MlKit.totalSize(app)
+            val cache = MlKit.cacheSize(app)
             runOnUiThread {
                 for ((i, r) in modelRows.withIndex()) {
                     if (r.busy) continue
@@ -195,7 +240,8 @@ class MainActivity : Activity() {
                     r.btn.text = if (r.downloaded) "Hapus" else "Unduh"
                     r.btn.isEnabled = true
                 }
-                mlTotal.text = "Total: ${mb(total)}"
+                mlTotal.text = "Model: ${mb(total)}"
+                mlCache.text = "Cache: ${mb(cache)}"
             }
         }.start()
     }
@@ -297,6 +343,23 @@ class MainActivity : Activity() {
             )
         }
         button("Tambahkan tile") { addTile() }
+        assistBtn = button("Jadikan asisten default (geser pojok bawah)") { openAssistSettings() }
+
+        switch("Muat ML Kit lebih dulu (saat kolom ketik dibuka)", st.preload) { update(st.copy(preload = it)) }
+        switch("Selalu aktif di latar (tidak dimatikan sistem)", st.keepAlive) {
+            update(st.copy(keepAlive = it))
+            if (it) KeepAliveService.start(this) else KeepAliveService.stop(this)
+        }
+        batteryBtn = button("Abaikan optimasi baterai") {
+            try {
+                startActivity(
+                    Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
+                )
+            } catch (ignored: Exception) {
+                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            }
+        }
+        button("Mulai otomatis saat HP nyala") { openAutoStart() }
 
         switch("Garis bawah (hanya hasil online)", st.underline) { update(st.copy(underline = it)) }
         switch("Tampilkan judul", st.showTitle) { update(st.copy(showTitle = it)) }
@@ -340,8 +403,57 @@ class MainActivity : Activity() {
         super.onResume()
         permBtn.text = if (Settings.canDrawOverlays(this)) "✓ Izin tampil aktif"
         else "Izinkan tampil di atas app lain"
+        assistBtn.text = if (isDefaultAssistant()) "✓ Asisten default aktif"
+        else "Jadikan asisten default (geser pojok bawah)"
+        batteryBtn.text = if (getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName))
+            "✓ Optimasi baterai diabaikan" else "Abaikan optimasi baterai"
         if (currentTab == 0) refreshMl()
         if (currentTab == 1) refreshWords()
+    }
+
+    private fun isDefaultAssistant(): Boolean = try {
+        Settings.Secure.getString(contentResolver, "assistant")?.contains(packageName) == true
+    } catch (ignored: Exception) {
+        false
+    }
+
+    private fun openAssistSettings() {
+        val tries = listOf(
+            Intent(Settings.ACTION_VOICE_INPUT_SETTINGS),
+            Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS),
+            Intent(Settings.ACTION_SETTINGS)
+        )
+        for (i in tries) {
+            try {
+                startActivity(i)
+                return
+            } catch (ignored: Exception) {
+            }
+        }
+    }
+
+    /** Layar "mulai otomatis" milik pabrikan (Tecno/Transsion dll.); kalau tidak ada, buka info app. */
+    private fun openAutoStart() {
+        val names = listOf(
+            "com.transsion.phonemaster" to "com.cyin.himgr.autostart.AutoStartActivity",
+            "com.itel.autostart" to "com.itel.autostart.AutoStartActivity",
+            "com.miui.securitycenter" to "com.miui.permcenter.autostart.AutoStartManagementActivity",
+            "com.coloros.safecenter" to "com.coloros.safecenter.permission.startup.StartupAppListActivity",
+            "com.vivo.permissionmanager" to "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"
+        )
+        for ((pkg, cls) in names) {
+            try {
+                startActivity(Intent().setComponent(ComponentName(pkg, cls)))
+                return
+            } catch (ignored: Exception) {
+            }
+        }
+        try {
+            startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+            )
+        } catch (ignored: Exception) {
+        }
     }
 
     private fun addTile() {
