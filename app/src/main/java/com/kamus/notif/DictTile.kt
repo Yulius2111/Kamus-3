@@ -27,8 +27,6 @@ class DictTile : TileService() {
     private fun launch() {
         val i = Intent(this, InputActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        // Kalau Kamus asisten default, baca teks yang disorot lewat sesi asisten.
-        if (Prefs.load(this).clipEnabled && DictVoiceService.instance != null) i.putExtra("probe", true)
         if (Build.VERSION.SDK_INT >= 34) {
             val pi = PendingIntent.getActivity(
                 this, 0, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT

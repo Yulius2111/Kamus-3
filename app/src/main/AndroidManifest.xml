@@ -4,12 +4,14 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
+    <!-- hasFragileUserData: saat uninstall, Android menawarkan "Simpan data aplikasi"
+         sehingga model ML Kit dan Kata saya tidak ikut hilang -->
     <application
         android:allowBackup="true"
+        android:hasFragileUserData="true"
         android:icon="@mipmap/ic_launcher"
         android:label="Kamus Notif">
 
-        <!-- Layar pengaturan toast -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -20,7 +22,6 @@
             </intent-filter>
         </activity>
 
-        <!-- Kolom ketik di atas keyboard, dibuka dari tile Quick Settings -->
         <activity
             android:name=".InputActivity"
             android:excludeFromRecents="true"
@@ -30,7 +31,6 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:windowSoftInputMode="stateHidden|adjustResize" />
 
-        <!-- Tile Quick Settings -->
         <service
             android:name=".DictTile"
             android:exported="true"
@@ -40,35 +40,6 @@
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
-        </service>
-
-        <!-- Asisten digital: geser dari pojok bawah membuka kamus -->
-        <service
-            android:name=".DictVoiceService"
-            android:exported="true"
-            android:label="Kamus"
-            android:permission="android.permission.BIND_VOICE_INTERACTION">
-            <meta-data
-                android:name="android.voice_interaction"
-                android:resource="@xml/interaction_service" />
-            <intent-filter>
-                <action android:name="android.service.voice.VoiceInteractionService" />
-            </intent-filter>
-        </service>
-        <service
-            android:name=".DictSessionService"
-            android:exported="true"
-            android:permission="android.permission.BIND_VOICE_INTERACTION" />
-        <service
-            android:name=".StubRecognizer"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.speech.RecognitionService" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-            <meta-data
-                android:name="android.speech"
-                android:resource="@xml/recognition_service" />
         </service>
 
     </application>

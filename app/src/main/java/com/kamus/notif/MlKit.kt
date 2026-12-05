@@ -9,6 +9,7 @@ import com.google.mlkit.nl.translate.TranslateRemoteModel
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.Translator
 import com.google.mlkit.nl.translate.TranslatorOptions
+import java.io.File
 import java.util.concurrent.TimeUnit
 
 /** Google ML Kit On-Device Translation + pengelolaan model unduhan. */
@@ -29,15 +30,12 @@ object MlKit {
         }
     }
 
-    /** Hanya boleh dipanggil dari thread latar (memblokir). Tidak mengunduh model sendiri. */
-    fun translate(ctx: Context, q: String, from: String?): String {
-        if (!Prefs.load(ctx).mlEnabled) throw Exception("ML Kit dimatikan")
-
+    /** Hanya dari thread latar (memblokir). Tidak mengunduh model sendiri. */
+    fun translate(q: String, from: String?): String {
         fun run(src: String, dst: String): String = try {
             Tasks.await(translator(src, dst).translate(q), 20, TimeUnit.SECONDS)
         } catch (e: Exception) {
-            val why = e.cause?.message ?: e.message ?: "gagal"
-            throw Exception("ML Kit gagal (model belum diunduh?): ${why.take(80)}")
+            throw Exception("ML Kit: model belum diunduh?")
         }
 
         return when (from) {
@@ -50,7 +48,7 @@ object MlKit {
         }
     }
 
-    // ---------- pengelolaan model (callback jalan di main thread) ----------
+    // ---------- pengelolaan model (callback di main thread) ----------
 
     private fun model(lang: String) = TranslateRemoteModel.Builder(lang).build()
 
@@ -73,4 +71,28 @@ object MlKit {
             .addOnSuccessListener { cb(null) }
             .addOnFailureListener { cb(it.message ?: "gagal") }
     }
+
+    // ---------- ukuran di penyimpanan ----------
+
+    private fun modelFiles(ctx: Context): List<File> {
+        val out = ArrayList<File>()
+        for (root in listOf(ctx.noBackupFilesDir, ctx.filesDir)) {
+            root.walkTopDown().filter { it.isFile }.forEach { f ->
+                val p = f.path.lowercase()
+                if ("translate" in p || "mlkit" in p) out.add(f)
+            }
+        }
+        return out
+    }
+
+    /** Ukuran model satu bahasa (byte); 0 kalau tidak bisa dipastikan. */
+    fun sizeOf(ctx: Context, lang: String): Long {
+        val l = lang.lowercase()
+        return modelFiles(ctx).filter { f ->
+            f.path.lowercase().split('/').any { it == l || it.startsWith("$l-") || it.startsWith("${l}_") || it.endsWith("_$l") }
+        }.sumOf { it.length() }
+    }
+
+    /** Total semua berkas model ML Kit (byte). */
+    fun totalSize(ctx: Context): Long = modelFiles(ctx).sumOf { it.length() }
 }
