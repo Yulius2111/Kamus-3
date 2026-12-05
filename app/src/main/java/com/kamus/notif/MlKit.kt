@@ -56,7 +56,8 @@ object MlKit {
     fun warmUp() {
         for ((a, b) in listOf(EN to ID, ID to EN)) {
             val key = "$a>$b"
-            synchronized(warmed) { if (key in warmed) continue }
+            val done = synchronized(warmed) { key in warmed }
+            if (done) continue
             try {
                 Tasks.await(translator(a, b).translate("hi"), 40, TimeUnit.SECONDS)
                 synchronized(warmed) { warmed.add(key) }
