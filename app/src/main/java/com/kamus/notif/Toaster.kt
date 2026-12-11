@@ -24,6 +24,10 @@ object Toaster {
     private var current: View? = null
     private var remover: Runnable? = null
 
+    /** true saat bar input + keyboard tampil: hasil dipindah ke atas supaya tidak tertutup. */
+    @Volatile
+    var keyboardOpen = false
+
     fun show(ctx: Context, text: String, underline: Boolean = false) {
         val app = ctx.applicationContext
         handler.post { showNow(app, text, underline) }
@@ -82,7 +86,7 @@ object Toaster {
                     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         )
-        when (s.position) {
+        when (if (keyboardOpen) 2 else s.position) {
             1 -> lp.gravity = Gravity.CENTER
             2 -> {
                 lp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL

@@ -4,10 +4,10 @@ import android.content.Context
 
 /** Terjemahkan satu masukan memakai sumber terpilih (ML Kit atau Google), tampilkan sebagai toast. */
 object Lookup {
-    fun run(app: Context, q: String) {
+    /** from = "en" (ke Indonesia) atau "id" (ke Inggris), sesuai tombol Eng/Ind. */
+    fun run(app: Context, q: String, from: String) {
         val st = Prefs.load(app)
         val online = st.source == 1
-        val from = Lang.detect(q)
         val name = if (online) "Google" else "ML Kit"
 
         if (online) Toaster.show(app, "…")
