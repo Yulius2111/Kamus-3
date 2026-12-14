@@ -33,27 +33,11 @@ object Toaster {
         handler.post { showNow(app, text, underline) }
     }
 
-    /** Sembunyikan hasil yang sedang tampil (mis. kolom dikosongkan). */
-    fun dismiss(ctx: Context) {
-        val app = ctx.applicationContext
-        handler.post { hide(app) }
-    }
-
     private fun dp(c: Context, v: Int) = (v * c.resources.displayMetrics.density).toInt()
 
     private fun showNow(c: Context, msg: String, ul: Boolean) {
-        // Tampilan lama dicopot SETELAH yang baru terpasang, supaya hasil live tidak berkedip
-        val old = current
-        remover?.let { handler.removeCallbacks(it) }
-        remover = null
-        current = null
-        fun dropOld() {
-            old?.let {
-                try { c.getSystemService(WindowManager::class.java).removeView(it) } catch (ignored: Exception) {}
-            }
-        }
+        hide(c)
         if (!Settings.canDrawOverlays(c)) {
-            dropOld()
             Toast.makeText(c, msg, Toast.LENGTH_LONG).show()
             return
         }
@@ -118,12 +102,10 @@ object Toaster {
             val wm = c.getSystemService(WindowManager::class.java)
             wm.addView(tv, lp)
             current = tv
-            dropOld()
             val r = Runnable { hide(c) }
             remover = r
             handler.postDelayed(r, s.durationMs.toLong())
         } catch (e: Exception) {
-            dropOld()
             Toast.makeText(c, msg, Toast.LENGTH_LONG).show()
         }
     }
