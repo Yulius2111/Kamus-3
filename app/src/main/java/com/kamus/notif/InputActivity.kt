@@ -7,6 +7,10 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.text.Editable
+import android.text.TextWatcher
 import android.text.InputType
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -18,6 +22,8 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Bar ketik di atas keyboard: [kolom] [bintik] [Eng/Ind].
@@ -33,6 +39,35 @@ class InputActivity : Activity() {
     }
 
     private lateinit var et: EditText
+
+    // Terjemahan langsung saat mengetik / memilih saran keyboard
+    private val ui = Handler(Looper.getMainLooper())
+    private val pool = Executors.newCachedThreadPool()
+    private val seq = AtomicInteger()
+    private var pending: Runnable? = null
+    private var suppress = false
+
+    /** Jadwalkan terjemahan live; ketikan berikutnya membatalkan yang lama. */
+    private fun scheduleLive() {
+        pending?.let { ui.removeCallbacks(it) }
+        pending = null
+        val app = applicationContext
+        val q = et.text.toString().trim()
+        val my = seq.incrementAndGet()
+        if (q.isEmpty()) {
+            Toaster.dismiss(app)
+            return
+        }
+        val from = if (english) "en" else "id"
+        val r = Runnable {
+            pool.execute {
+                if (my == seq.get()) Lookup.run(app, q, from, live = true) { my == seq.get() }
+            }
+        }
+        pending = r
+        // ML Kit offline cepat -> jeda pendek; Google online -> jeda lebih panjang supaya hemat panggilan jaringan
+        ui.postDelayed(r, if (Prefs.load(app).source == 1) 300L else 120L)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -56,7 +91,7 @@ class InputActivity : Activity() {
 
         et = EditText(this).apply {
             setSingleLine(true)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            inputType = InputType.TYPE_CLASS_TEXT
             imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_EXTRACT_UI
             textSize = 18f
             setTextColor(fg)
@@ -87,6 +122,7 @@ class InputActivity : Activity() {
             setOnClickListener {
                 english = !english
                 text = if (english) "Eng" else "Ind"
+                scheduleLive()
             }
         }
 
@@ -109,13 +145,32 @@ class InputActivity : Activity() {
         )
         setContentView(root)
 
+        et.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
+            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: Editable?) { if (!suppress) scheduleLive() }
+        })
+
         et.setOnEditorActionListener { v, _, _ ->
             val q = v.text.toString().trim()
             val from = if (english) "en" else "id"
+            // batalkan terjemahan live yang masih menunggu / berjalan
+            pending?.let { ui.removeCallbacks(it) }
+            pending = null
+            seq.incrementAndGet()
+            if (!standby) Toaster.keyboardOpen = false // hasil akhir tampil di posisi pilihan, bukan di atas
+            if (standby) {
+                suppress = true // mengosongkan kolom tidak boleh menyembunyikan hasil
+                et.text.clear()
+                suppress = false
+            }
             if (q.isNotEmpty()) Thread { Lookup.run(app, q, from) }.start()
-            if (standby) et.text.clear() else {
-                Toaster.keyboardOpen = false
+            if (!standby) {
+                // keyboard dan bar hilang seketika, tanpa animasi
+                getSystemService(InputMethodManager::class.java)
+                    .hideSoftInputFromWindow(et.windowToken, 0)
                 finish()
+                overridePendingTransition(0, 0)
             }
             true
         }
