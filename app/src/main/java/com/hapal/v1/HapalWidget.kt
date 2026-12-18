@@ -95,8 +95,8 @@ class HapalWidget : AppWidgetProvider() {
         fun voiceOn(c: Context) = c.getSharedPreferences("settings", 0).let { it.getBoolean("voice", false) || it.getBoolean("read", false) }
         fun readOn(c: Context) = c.getSharedPreferences("settings", 0).getBoolean("read", false)
 
-        // mode baca kata & baca kalimat: setelah benar, hijau tetap tampil sampai gambar atau mic hijau diketuk
-        fun tapNext(c: Context) = voiceOn(c)
+        // ketuk gambar/mic hijau untuk lanjut: hanya mode baca kalimat. Mode baca kata (tebak kata) lanjut otomatis setelah jeda di Pengaturan.
+        fun tapNext(c: Context) = readOn(c)
 
         fun current(c: Context) = Db(c).get(c.getSharedPreferences("quiz", 0).getLong("id", -1))
         private fun missed(c: Context) = c.getSharedPreferences("quiz", 0).getBoolean("missed", false)

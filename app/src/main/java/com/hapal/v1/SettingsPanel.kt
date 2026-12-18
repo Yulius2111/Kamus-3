@@ -36,7 +36,7 @@ internal fun Activity.buildModePicker(root: LinearLayout): () -> Unit {
     val modes = listOf(
         Triple("Pilihan ganda", "Pilih salah satu dari 3 jawaban", ""),
         Triple("Ketik di widget", "Ketik jawabannya", "typing"),
-        Triple("Baca kata", "Ucapkan kata jawabannya (suara live Gemini); setelah benar, ketuk gambar atau mic hijau untuk lanjut", "voice"),
+        Triple("Baca kata", "Ucapkan kata jawabannya (suara live Gemini); setelah benar, lanjut otomatis (jeda diatur di Pengaturan)", "voice"),
         Triple("Baca kalimat", "Baca kalimatnya dengan suara; setelah benar, ketuk gambar atau mic hijau untuk lanjut", "read")
     )
     header(root, "MODE LATIHAN DI WIDGET")
@@ -78,6 +78,7 @@ internal fun Activity.buildSettings(): View {
 
     header(root, "SUARA & GEMINI")
     menuItem(root, "API key & model Gemini", "Dipakai oleh mode baca kata dan baca kalimat") { geminiSettings() }
+    menuItem(root, "Jeda lanjut setelah benar (baca kata)", "${settings.getInt("word_next_ms", 600)} md · hijau sekilas lalu soal berikutnya otomatis") { wordDelaySettings() }
     menuItem(root, "Auto-off suara", "Mikrofon mati sendiri bila tidak ada aktivitas") { autoOffSettings() }
     menuItem(root, "Reset alias suara", "Hapus semua alias hasil koreksi suara") { confirmAct("Hapus semua alias suara?") { getSharedPreferences("alias", 0).edit().clear().commit(); getSharedPreferences("autoalias", 0).edit().clear().commit() } }
 
@@ -115,6 +116,19 @@ private fun Activity.targetSettings() {
             st.edit().putInt("daily_limit", n).commit()
             HapalWidget.refresh(this)
             toast(if (n == 0) "Tanpa batas harian" else "Maks $n kartu per hari · ${db.due().size} soal antre di widget")
+        }.show()
+}
+private fun Activity.wordDelaySettings() {
+    val st = getSharedPreferences("settings", 0)
+    val input = EditText(this).apply { inputType = android.text.InputType.TYPE_CLASS_NUMBER; setText("${st.getInt("word_next_ms", 600)}") }
+    val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 16, 48, 0); addView(input) }
+    AlertDialog.Builder(this).setTitle("Jeda lanjut setelah benar (md)")
+        .setMessage("Mode baca kata (tebak kata): setelah jawabanmu benar, kotak mic hijau sekilas selama waktu ini (milidetik), lalu soal berikutnya muncul sendiri. Selama jeda ucapanmu tidak dinilai. Ketuk gambar atau mic hijau untuk lanjut lebih cepat. Isi 0 untuk langsung lanjut. Bawaan 600, maksimal 10000. Mode baca kalimat tetap menunggu ketukan.")
+        .setView(box).setNegativeButton("Batal", null)
+        .setPositiveButton("Simpan") { _, _ ->
+            val n = (input.text.toString().trim().toIntOrNull() ?: 600).coerceIn(0, 10_000)
+            st.edit().putInt("word_next_ms", n).commit()
+            toast(if (n == 0) "Langsung lanjut setelah benar" else "Lanjut otomatis $n md setelah benar")
         }.show()
 }
 private fun Activity.autoOffSettings() {

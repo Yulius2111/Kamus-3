@@ -352,6 +352,14 @@ class VoiceService : Service() {
         pendingNext = { thread { saving.join(); HapalWidget.nextFast(app, c.id) } }
     }
 
+    // mode baca kata: hijau sekilas selama jeda dari Pengaturan (milidetik), lalu lanjut sendiri; ketuk gambar/mic hijau = lanjut lebih cepat
+    private fun autoNext(c: Card, saving: Thread, go: Runnable) {
+        holdForTap(c, saving, go)
+        val ms = prefs.getInt("word_next_ms", 600).coerceIn(0, 10_000)
+        val auto = Runnable { if (waitingTap === go) { waitingTap = null; pendingNext = null; go.run() } }
+        if (ms <= 0) auto.run() else ui.postDelayed(auto, ms.toLong())
+    }
+
     private fun readNextSoon(c: Card, saving: Thread) {
         val app = applicationContext
         val start = System.currentTimeMillis()
@@ -493,7 +501,7 @@ class VoiceService : Service() {
             consumed = lastToks.size
             advance(c) { saving.join() }
         }
-        if (HapalWidget.tapNext(this)) holdForTap(c, saving, go) else go.run()
+        autoNext(c, saving, go)
     }
 
     private fun correct(c: Card, m: M) {
@@ -503,22 +511,16 @@ class VoiceService : Service() {
         if (c.id in missedIds) afterMiss++ else firstTry++
         completed.add(c.id)
         val app = applicationContext
-        if (HapalWidget.tapNext(this)) {
-            // hijau tetap tampil; soal berikutnya baru muncul saat gambar atau mic hijau diketuk, ucapan selama menunggu tidak dinilai
-            advancing = true
-            HapalWidget.voiceUi(this, "ok", m.answer)
-            val saving = thread { HapalWidget.right(app, c) }
-            holdForTap(c, saving, Runnable {
-                hinted = false
-                HapalWidget.voiceSet(this, if (recording) "rec" else "idle")
-                consumed = lastToks.size                // sisa ucapan lama tidak dinilai untuk soal berikutnya
-                advance(c) { saving.join() }
-            })
-            return
-        }
-        HapalWidget.voiceSet(this, "ok", m.answer)   // digambar sekali bersama soal berikutnya
-        ui.postDelayed(clearFeedback, 900)
-        advance(c) { HapalWidget.right(app, c) }
+        // hijau sekilas; selama jeda ucapan tidak dinilai, lalu soal berikutnya muncul sendiri
+        advancing = true
+        HapalWidget.voiceUi(this, "ok", m.answer)
+        val saving = thread { HapalWidget.right(app, c) }
+        autoNext(c, saving, Runnable {
+            hinted = false
+            HapalWidget.voiceSet(this, if (recording) "rec" else "idle")
+            consumed = lastToks.size                // sisa ucapan lama tidak dinilai untuk soal berikutnya
+            advance(c) { saving.join() }
+        })
     }
 
     private fun advance(c: Card, update: () -> Unit) {
