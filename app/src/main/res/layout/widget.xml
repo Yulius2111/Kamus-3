@@ -21,10 +21,12 @@
  <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="6dp">
   <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="start|center_vertical" android:gravity="center_vertical">
    <ImageView android:id="@+id/forgot" android:layout_width="36dp" android:layout_height="36dp" android:padding="6dp" android:src="@drawable/ic_skip" android:contentDescription="Lewati"/>
-   <ImageView android:id="@+id/speak" android:layout_width="36dp" android:layout_height="36dp" android:padding="6dp" android:src="@drawable/ic_speak" android:contentDescription="Dengarkan kata"/>
   </LinearLayout>
   <TextView android:id="@+id/next" android:layout_width="wrap_content" android:layout_height="36dp" android:layout_gravity="center" android:gravity="center" android:paddingHorizontal="22dp" android:text="💡 Hint" android:textSize="15sp" android:textStyle="bold" android:textColor="#7A3E2C" android:background="@drawable/pill" android:visibility="gone"/>
-  <TextView android:id="@+id/count" android:layout_width="wrap_content" android:layout_height="28dp" android:layout_gravity="end|center_vertical" android:gravity="center" android:paddingHorizontal="14dp" android:textColor="#7A3E2C" android:background="@drawable/badge"/>
+  <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="end|center_vertical" android:gravity="center_vertical">
+   <TextView android:id="@+id/count" android:layout_width="wrap_content" android:layout_height="28dp" android:gravity="center" android:paddingHorizontal="14dp" android:textColor="#7A3E2C" android:background="@drawable/badge"/>
+   <ImageView android:id="@+id/speak" android:layout_width="36dp" android:layout_height="36dp" android:padding="6dp" android:src="@drawable/ic_speak" android:contentDescription="Dengarkan kata"/>
+  </LinearLayout>
  </FrameLayout>
 </LinearLayout><ImageView android:id="@+id/box" android:layout_width="32dp" android:layout_height="38dp" android:layout_gravity="top|end" android:scaleType="fitCenter"/></FrameLayout><LinearLayout android:id="@+id/done" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:visibility="gone"><ImageView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:padding="12dp" android:src="@drawable/sleep"/><TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:textSize="13sp" android:textColor="#7A8BA8" android:text="0 — Tidak ada soal yang perlu dikerjakan"/></LinearLayout></FrameLayout><FrameLayout android:layout_width="match_parent" android:layout_height="match_parent"/></ViewFlipper></FrameLayout>
 </FrameLayout>

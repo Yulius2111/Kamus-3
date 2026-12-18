@@ -2,7 +2,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 android {
     namespace = "com.hapal.v1"
     compileSdk = 34
-    defaultConfig { applicationId = "com.hapal.v1"; minSdk = 26; targetSdk = 34; versionCode = 46; versionName = "5.7" }
+    defaultConfig { applicationId = "com.hapal.v1"; minSdk = 26; targetSdk = 34; versionCode = 47; versionName = "5.8" }
     // kunci tetap, supaya versi baru bisa menimpa versi lama
     signingConfigs { getByName("debug") { storeFile = file("hapal.p12"); storeType = "pkcs12"; storePassword = "hapal123"; keyAlias = "hapal"; keyPassword = "hapal123" } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
